@@ -1,3 +1,4 @@
+// Modified for Nil Rider Studio on 2026-12-19. See rogueviz/nilrider/studio/NOTICE.md.
 // Hyperbolic Rogue -- basic graphics
 // Copyright (C) 2011-2018 Zeno Rogue, see 'hyper.cpp' for details
 
@@ -125,6 +126,18 @@ EX int getnext(const char* s, int& i) {
   int siz = utfsize(s[i]);
 // if(fontdeb) printf("s=%s i=%d siz=%d\n", s, i, siz);
   if(siz == 1) return s[i++];
+#if NIL_STUDIO
+  static const auto ids = [] {
+    std::map<std::string, int> m;
+    for(int k=0; k<NUMEXTRA; k++) m[natchars[k]]=128+k;
+    return m;
+    }();
+  int bytes=1;
+  while(bytes<siz && s[i+bytes] && (s[i+bytes]&192)==128) ++bytes;
+  auto it=ids.find(std::string(s+i, bytes));
+  i+=bytes;
+  return it==ids.end() ? '?' : it->second;
+#endif
   for(int k=0; k<NUMEXTRA; k++)
     if(eqs(s+i, natchars[k])) {
       i += siz; return 128+k;
@@ -200,6 +213,10 @@ EX void present_surface() {
 EX void present_screen() {
 #if CAP_GL
   if(vid.usingGL) {
+    #if NIL_STUDIO
+    extern void studio_present();
+    studio_present();
+    #endif
     #if CAP_SDL2
     SDL_GL_SwapWindow(s_window);
     #else
@@ -215,6 +232,19 @@ EX void present_screen() {
 
 #if CAP_SDLTTF
 
+#if NIL_STUDIO
+// Use an installed font, never distribute the user's system fonts with a build.
+static string studio_font() {
+  auto folder = getenv("WINDIR");
+  for(const char* name : {"msyhbd.ttc","msyh.ttc", "simhei.ttf", "NotoSansSC-VF.ttf"}) {
+    auto path = string(folder ? folder : "C:/Windows") + "/Fonts/" + name;
+    if(auto f=fopen(path.c_str(),"rb")) { fclose(f); return path; }
+    }
+  return {};
+  }
+static const string studio_cjk = studio_font();
+int gl_width(int size, const char *s);
+#endif
 EX string fontpath = ISWEB ? "sans-serif" : HYPERFONTPATH "DejaVuSans-Bold.ttf";
 
 void loadfont(int siz) {
@@ -238,6 +268,10 @@ void loadfont(int siz) {
 #if !ISFAKEMOBILE && !ISANDROID & !ISIOS
 int textwidth(int siz, const string &str) {
   if(isize(str) == 0) return 0;
+#if NIL_STUDIO
+  if(vid.usingGL && std::any_of(str.begin(),str.end(),[](unsigned char c){return c>=128;}))
+    return gl_width(siz,str.c_str());
+#endif
 
 #if CAP_SDLTTF
   fix_font_size(siz);
@@ -427,6 +461,12 @@ void sdltogl(SDL_Surface *txt, glfont_t& f, int ch) {
 #endif
   
   if(otwidth+curx+1 > FONTTEXTURESIZE) curx = 0, cury += theight+1, theight = 0;
+#if NIL_STUDIO
+  if(otwidth > FONTTEXTURESIZE || cury + otheight > FONTTEXTURESIZE) {
+    fprintf(stderr,"Glyph atlas overflow, size %d at index %d\n", otheight, ch);
+    return;
+    }
+#endif
   
   theight = max(theight, otheight);
   
@@ -487,6 +527,12 @@ EX void init_glfont(int size) {
 //  glListBase(0);
 
   curx = 0, cury = 0, theight = 0;
+#if NIL_STUDIO
+  // Old FreeType can unwind out of the Windows rasterizer on large CJK
+  // outlines. Only cap the CJK bake, leaving the stock HUD atlas untouched.
+  const int cjk_size = std::min(36,size);
+  auto cjk = studio_cjk.empty() ? nullptr : TTF_OpenFont(studio_cjk.c_str(),cjk_size);
+#endif
   
   for(int ch=1;ch<CHARS;ch++) {
   
@@ -504,17 +550,31 @@ EX void init_glfont(int size) {
       txt = TTF_RenderText_Blended(font[siz], str, white);
       }
     else {
-      txt = TTF_RenderUTF8_Blended(font[siz], natchars[ch-128], white);
+      auto face=font[siz];
+      #if NIL_STUDIO
+      if(cjk) face=cjk;
+      #endif
+      txt = TTF_RenderUTF8_Blended(face, natchars[ch-128], white);
       }
     if(txt == NULL) continue;
 #if CAP_CREATEFONT
     generateFont(ch, txt);
 #endif
     sdltogl(txt, f, ch);
+    #if NIL_STUDIO
+    if(cjk && ch>=128 && size>cjk_size) {
+      auto& glyph=f.chars[ch];
+      glyph.w=std::lround(glyph.w*double(size)/cjk_size);
+      glyph.h=std::lround(glyph.h*double(size)/cjk_size);
+      }
+    #endif
     SDL_FreeSurface(txt);    
 #endif
     }
 
+#if NIL_STUDIO
+  if(cjk) TTF_CloseFont(cjk);
+#endif
   glBindTexture( GL_TEXTURE_2D, f.texture);
   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);

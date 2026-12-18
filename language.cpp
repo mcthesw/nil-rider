@@ -1,3 +1,4 @@
+// Modified for Nil Rider Studio on 2026-12-19. See rogueviz/nilrider/studio/NOTICE.md.
 // Hyperbolic Rogue -- language support
 // Copyright (C) 2011-2019 Zeno Rogue, see 'hyper.cpp' for details
 
@@ -63,10 +64,16 @@ struct fullnoun {
 
 #if !CAP_TRANS
 #if HDR
+#if NIL_STUDIO
+#include "studio_glyphs.h"
+#else
 #define NUMEXTRA 12
 extern const char* natchars[NUMEXTRA];
 #endif
+#endif
+#if !NIL_STUDIO
 const char* natchars[NUMEXTRA] = {"°","é","á", "²", "½", "Θ", "δ", "π", "ϕ", "ᵈ", "∞", "⌫"};
+#endif
 #endif
 
 #if CAP_TRANS
@@ -224,6 +231,10 @@ void genderrep(string& x, const string& w, const noun& N) {
   }
 
 void basicrep(string& x) {
+#if NIL_STUDIO
+  extern void translate_nil(string&);
+  translate_nil(x);
+#endif
 #if CAP_TRANS
   const sentence *s = findInHashTable(x, all_sentences);
   if(!s && !warnshown.count(x)) {

@@ -1,1 +1,13 @@
 .deps/
+
+# Nil Rider Studio local build, recordings and profiles
+/.local/win64/
+/rogueviz/nilrider/studio/Play.cmd
+/rogueviz/nilrider/studio/__pycache__/
+Captures/
+nilrider.save
+nilrider*.ini
+studio-language.txt
+frames.job
+qa.txt
+qa.log

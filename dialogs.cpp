@@ -1,3 +1,4 @@
+// Modified for Nil Rider Studio on 2026-12-19. See rogueviz/nilrider/studio/NOTICE.md.
 // Hyperbolic Rogue -- dialogs
 // Copyright (C) 2011-2018 Zeno Rogue, see 'hyper.cpp' for details
 
@@ -164,6 +165,11 @@ EX namespace dialog {
     if(k == 0) return "";
     if(k == SDLK_ESCAPE) return "Esc";
     if(k == SDLK_F5) return "F5";
+#if NIL_STUDIO
+    if(k == SDLK_TAB) return "Tab";
+    if(k == SDLK_F6) return "F6";
+    if(k == SDLK_F8) return "F8";
+#endif
     if(k == SDLK_F10) return "F10";
     if(k == SDLK_F9) return "F9";
     if(k == SDLK_F1) return "F1";
@@ -254,6 +260,9 @@ EX namespace dialog {
     }
 
   EX void addHelp(string body) {
+#if NIL_STUDIO
+    body=XLAT(body);
+#endif
     item it;
     it.type = diHelp;
     it.body = body;
@@ -337,12 +346,24 @@ EX namespace dialog {
       xs = vid.xres * 618/1000, xo = vid.xres * 186/1000;
     
     for(int i=0; i<=isize(str); i++) {
+#if NIL_STUDIO
+      if((str[i]&0xc0)==0x80) continue;
+#endif
       int ls = 0;
       int prev = last;
       if(str[i] == ' ') lastspace = i;
       if(textwidth(siz, str.substr(last, i-last)) > xs) {
+#if NIL_STUDIO
+        if(lastspace==last || (i>last && (str[i-1]&0x80))) {
+          ls=i-1;
+          while(ls>last && (str[ls]&0xc0)==0x80) --ls;
+          last=ls;
+          }
+        else ls=lastspace, last=ls+1;
+#else
         if(lastspace == last) ls = i-1, last = i-1;
         else ls = lastspace, last = ls+1;
+#endif
         }
       if(str[i] == 10 || i == isize(str)) ls = i, last = i+1;
       if(ls) {
