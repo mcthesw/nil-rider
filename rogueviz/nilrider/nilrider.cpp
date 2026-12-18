@@ -1,4 +1,11 @@
+// Modified for Nil Rider Studio on 2026-12-19. See rogueviz/nilrider/studio/NOTICE.md.
+#ifndef NIL_STUDIO
+#define NIL_STUDIO 0
+#endif
 #if NILRIDER
+#if NIL_STUDIO
+#include "studio/capture_headers.h"
+#endif
 #define CUSTOM_CAPTION "Nil Rider 1.0"
 #define MAXMDIM 4
 #define CAP_INV 0
@@ -53,7 +60,33 @@ vector<string> move_names = { "camera down", "move left", "camera up", "move rig
 int reversals = 0;
 bool loaded_or_planned = false;
 
+#if NIL_STUDIO
+void run();
+#include "studio/tracks.cpp"
+#include "studio/capture.cpp"
+#include "studio/journal.cpp"
+namespace desk {
+  enum class page { ride, home, tracks, options, library, help, briefing, quit };
+  page panel = page::home;
+  bool map_view = false;
+  extern bool mouse_steer;
+  bool in_practice();
+  void record_step();
+  bool seal_ride();
+  bool keep_plan();
+  void clear_capture();
+  void begin_recording_service();
+  const vector<timestamp>* practice_prefix();
+  int practice_start();
+  void report_outcome(flagtype previous_goals,flagtype previous_failures);
+  bool in_menu() { return panel != page::ride; }
+  }
+#endif
+
 void frame() {
+#if NIL_STUDIO
+  if(desk::map_view) return;
+#endif
   if(planning_mode && !view_replay) return;
 
   shiftmatrix V = ggmatrix(cwt.at);  
@@ -80,12 +113,26 @@ void sync_music(eLand l) {
   musicpos[music_nilrider_back] = zgmod(-curlev->current.timer * 1000, musiclength[music_nilrider_back]);
   }
 
+#if NIL_STUDIO
+#include "studio/driving.cpp"
+#endif
+
 bool turn(int delta) {
+#if NIL_STUDIO
+  // A replay is an object to inspect. Input must never consume the live history.
+  if(view_replay || desk::in_menu() || current_screen_cfunction() != run) return false;
+#endif
   if(planning_mode && !view_replay) return false;
 
   multi::get_actions();
   auto& a = multi::actionspressed;
   auto& la = multi::lactionpressed;
+#if NIL_STUDIO
+  if(!desk::driver.accept(a[16+1] || a[16+3], a[16+6])) return false;
+  if(a[16+6] && !backing && !desk::seal_ride()) return false;
+  const auto old_goals=curlev->current.goals, old_failures=curlev->current.failed;
+  const auto old_timer=curlev->current.timer;
+#endif
 
   ld mul = 1;
   if(a[16+4]) mul /= 5;
@@ -94,8 +141,14 @@ bool turn(int delta) {
   if(a[16+2] && !paused) min_gfx_slope -= aimspeed_key_y * mul * delta / 1000.;
   if(a[16+0] && !paused) min_gfx_slope += aimspeed_key_y * mul * delta / 1000.;
 
-  curlev->current.heading_angle -= aimspeed_mouse_x * mouseaim_x * mul;
-  min_gfx_slope += aimspeed_mouse_y * mouseaim_y * mul;
+#if NIL_STUDIO
+  if(desk::mouse_steer) {
+#endif
+    curlev->current.heading_angle -= aimspeed_mouse_x * mouseaim_x * mul;
+    min_gfx_slope += aimspeed_mouse_y * mouseaim_y * mul;
+#if NIL_STUDIO
+    }
+#endif
 
   #if CAP_VR
   if(vrhr::active()) {
@@ -121,6 +174,10 @@ bool turn(int delta) {
         crash_sound = true;
         }
       else {
+#if NIL_STUDIO
+        // A practice branch starts mid-race. Never turn it into a ranked run.
+        if(desk::in_practice()) break;
+#endif
         reversals = 0;
         loaded_or_planned = false;
         crash_sound = true;
@@ -161,10 +218,16 @@ bool turn(int delta) {
       }
     }
  
+#if NIL_STUDIO
+  if(!backing && (curlev->current.timer>old_timer || curlev->current.goals!=old_goals))
+    desk::record_step();
+  desk::report_outcome(old_goals,old_failures);
+#endif
   if(!paused) curlev->current.centerview(curlev);
   return false;
   }
 
+#if !NIL_STUDIO
 void main_menu();
 
 #define PSEUDOKEY_PAUSE 2511
@@ -259,6 +322,8 @@ void run() {
     };
   }
 
+#endif
+
 void clear_path(level *l) {
   l->history.clear();
   l->current = l->start;
@@ -269,6 +334,7 @@ void clear_path(level *l) {
   crash_sound = true;
   }
 
+#if !NIL_STUDIO
 void pick_level() {
   clearMessages();
   dialog::init(XLAT("select the track"), 0xC0C0FFFF, 150, 100);
@@ -321,11 +387,14 @@ void pick_game() {
   dialog::addBack();
   dialog::display();
   }
+#endif
 
 void nil_set_geodesic() {
   pmodel = mdGeodesic;
   nisot::geodesic_movement = true;
+#if !NIL_STUDIO
   popScreen();
+#endif
   }
 
 void nil_set_perspective() {
@@ -336,13 +405,22 @@ void nil_set_perspective() {
 
 void nil_projection() {
   dialog::init(XLAT("projection of Nil"), 0xC0C0FFFF, 150, 100);
-  dialog::addBoolItem("geodesics", pmodel == mdGeodesic, 'g');
-  dialog::add_action([] { popScreen(); nil_set_geodesic(); });
-  dialog::addInfo("In this mode, the light is assumed to travel along the geodesics (the shortest paths in Nil).");
+  auto select=[](void (*set_mode)()) {
+    popScreen();
+    set_mode();
+#if NIL_STUDIO
+    desk::map_view=false;
+    reset_projection();
+    curlev->current.centerview(curlev);
+#endif
+    };
+  dialog::addBoolItem(XLAT("geodesics"), pmodel == mdGeodesic, 'g');
+  dialog::add_action([select] { select(nil_set_geodesic); });
+  dialog::addInfo(XLAT("In this mode, the light is assumed to travel along the geodesics (the shortest paths in Nil)."));
   dialog::addBreak(100);
-  dialog::addBoolItem("constant direction", pmodel == mdPerspective, 'c');
-  dialog::add_action([] { popScreen(); nil_set_perspective(); });
-  dialog::addInfo("In this mode, the light is assumed to travel along the lines of constant direction.");
+  dialog::addBoolItem(XLAT("constant direction"), pmodel == mdPerspective, 'c');
+  dialog::add_action([select] { select(nil_set_perspective); });
+  dialog::addInfo(XLAT("In this mode, the light is assumed to travel along the lines of constant direction."));
   dialog::addBreak(100);
   dialog::addBack();
   dialog::display();
@@ -358,10 +436,10 @@ void settings() {
   add_edit(whdist);
   add_edit(min_gfx_slope);
   add_edit(stepped_display);
-  dialog::addItem("projection", 'P');
+  dialog::addItem(XLAT("projection"), 'P');
   dialog::add_action_push(nil_projection);
-  dialog::addItem("configure keys", 'k');
-  dialog::add_action_push(multi::get_key_configurer(1, move_names, "Nilrider keys"));
+  dialog::addItem(XLAT("configure keys"), 'k');
+  dialog::add_action_push(multi::get_key_configurer(1, move_names, XLAT("Nilrider keys")));
 
   #if CAP_AUDIO
   add_edit(effvolume);
@@ -373,7 +451,7 @@ void settings() {
   vrhr::reference_button();
   #endif
 
-  dialog::addItem("RogueViz settings", 'r');
+  dialog::addItem(XLAT("RogueViz settings"), 'r');
   dialog::add_key_action('r', [] {
     pushScreen(showSettings);
     });
@@ -438,6 +516,14 @@ void pop_and_push_replays() {
 
 reaction_t on_quit = [] { exit(0); }; 
 
+#if NIL_STUDIO
+#include "studio/player.cpp"
+#include "studio/practice.cpp"
+#include "studio/recording.cpp"
+#include "studio/menu.cpp"
+#include "studio/frames.cpp"
+#include "studio/view.cpp"
+#else
 void restart() {
   clear_path(curlev);
   }
@@ -526,6 +612,8 @@ void main_menu() {
   dialog::display();
   }
 
+#endif
+
 bool on;
 
 void change_default_key(int key, int val) {
@@ -552,7 +640,14 @@ void nilrider_keys() {
   change_default_key('p', 16 + 5);
   change_default_key('b', 16 + 6);
   change_default_key('r', 16 + 7);
+#if NIL_STUDIO
+  move_names[7] = "restart";
+  change_default_key(SDLK_ESCAPE, 16 + 8);
+  change_default_key(SDLK_LEFT, 16 + 1);
+  change_default_key(SDLK_RIGHT, 16 + 3);
+#else
   change_default_key('v', 16 + 8);
+#endif
   }
 
 bool nilrider_music(eLand& l) {
@@ -571,6 +666,13 @@ bool nilrider_music(eLand& l) {
 void initialize() {
   load();
   nilrider_keys();
+#if NIL_STUDIO
+  desk::read_options();
+  desk::begin_recording_service();
+  // Steering and rewind use held state. Do not repeat one-shot actions
+  // (Enter, Esc, restart, export) across consecutive screens.
+  SDL_EnableKeyRepeat(0,0);
+#endif
 
   check_cgi();
   cgi.prepare_shapes();
@@ -613,7 +715,12 @@ void initialize_all() {
   logfog = 1;
   initialize();
   poly_outline = 0xFF;
+#if NIL_STUDIO
+  clear_path(curlev);
+  desk::show({desk::page::home,0});
+#else
   pushScreen(pick_game);
+#endif
   #if CAP_VR
   vrhr::hsm = vrhr::eHeadset::reference;
   vrhr::eyes = vrhr::eEyes::equidistant;
@@ -674,9 +781,18 @@ auto celldemo = arg::add3("-unilcycle", initialize) + arg::add3("-unilplan", [] 
 auto hook1=
     addHook(hooks_config, 100, [] {
       if(arg::curphase == 1)
-        conffile = "nilrider.ini";
-      if(arg::curphase == 2) initialize_all();
+        conffile = NIL_STUDIO ? "nilrider-studio.ini" : "nilrider.ini";
+      if(arg::curphase == 2) {
+#if NIL_STUDIO
+        desk::frames::prepare_textures();
+#endif
+        initialize_all();
+        }
       });
 #endif
 
 }
+
+#if NIL_STUDIO
+#include "studio/output.cpp"
+#endif

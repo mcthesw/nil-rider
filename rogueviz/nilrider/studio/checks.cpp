@@ -1,0 +1,156 @@
+// Compiled only into the isolated test executable. Events stay in SDL's queue.
+void check_frame() {
+  using namespace nilrider;
+  // Offline replay owns its own frame clock and termination.
+  if(desk::frames::pipe_out) return;
+  static std::ifstream steps("qa.txt");
+  static std::ofstream trace("qa.log");
+  static int waiting=3;
+  static int checkpoint=-1, length=-1;
+  if(waiting>0) { --waiting; return; }
+  string row;
+  if(!std::getline(steps,row)) {trace<<"done"<<std::endl; std::exit(0);}
+  std::istringstream line(row);
+  string op, arg0;
+  line>>op>>arg0;
+  int arg=atoi(arg0.c_str());
+  trace<<SDL_GetTicks()<<" "<<row<<" "<<int(desk::panel)<<" "<<curlev->name<<" "
+       <<curlev->history.size()<<" "<<capture::tick_of(curlev->current)
+       <<" p"<<paused<<" r"<<view_replay<<" m"<<desk::map_view<<" "<<desk::notice<<std::endl;
+  if(op=="shot") {
+    int w=vid.xres,h=vid.yres;
+    std::vector<char> pixels(w*h*3);
+    glPixelStorei(GL_PACK_ALIGNMENT,1);
+    glReadPixels(0,0,w,h,GL_RGB,GL_UNSIGNED_BYTE,pixels.data());
+    glPixelStorei(GL_PACK_ALIGNMENT,4);
+    std::ofstream out(arg0+".ppm",std::ios::binary);
+    out<<"P6\n"<<w<<" "<<h<<"\n255\n";
+    for(int y=h-1;y>=0;--y) out.write(pixels.data()+w*3*y,w*3);
+    }
+  if(op=="interrupt") {trace.flush(); std::_Exit(0);}
+  if(op=="close") {SDL_Event ev{}; ev.type=SDL_QUIT; SDL_PushEvent(&ev); waiting=20;}
+  if(op=="wait") waiting=arg;
+  if(op=="hold" || op=="release") {
+    // SDL 1.2 does not update its held-key array for SDL_PushEvent.
+    // Only this isolated test process reads the synthetic held states.
+    int count=0;
+    auto keys=SDL_GetKeyState(&count);
+    if(arg<0 || arg>=count) std::exit(4);
+    keys[arg]=op=="hold";
+    waiting=2;
+    }
+  if(op=="hover" || op=="miss") {
+    int y=-1;
+    for(auto& row:dialog::items) if(row.key==arg) y=row.position;
+    if(y<0) std::exit(4);
+    SDL_Event ev{};
+    ev.type=SDL_MOUSEMOTION;
+    ev.motion.x=op=="hover" ? dialog::itemx+8 : vid.xres-2;
+    ev.motion.y=y;
+    SDL_PushEvent(&ev);
+    waiting=2;
+    }
+  if(op=="click") {
+    SDL_Event ev{};
+    ev.type=SDL_MOUSEBUTTONDOWN;
+    ev.button.button=arg;
+    ev.button.x=mousex;
+    ev.button.y=mousey;
+    ev.button.state=SDL_PRESSED;
+    SDL_PushEvent(&ev);
+    ev.type=SDL_MOUSEBUTTONUP;
+    ev.button.state=SDL_RELEASED;
+    SDL_PushEvent(&ev);
+    waiting=2;
+    }
+  if(op=="key") {
+    SDL_Event ev{};
+    ev.type=SDL_KEYDOWN;
+    ev.key.state=SDL_PRESSED;
+    ev.key.keysym.sym=SDLKey(arg);
+    ev.key.keysym.unicode=arg<128 ? arg:0;
+    SDL_PushEvent(&ev);
+    ev.type=SDL_KEYUP;
+    ev.key.state=SDL_RELEASED;
+    SDL_PushEvent(&ev);
+    waiting=2;
+    }
+  if(op=="ride") {
+    desk::driver.ready=false;
+    for(int i=0;i<arg;i++) {
+      auto& at=curlev->current;
+      at.heading_angle=std::atan2(at.where[1],at.where[0])+M_PI/2;
+      nilrider::turn(10);
+      }
+    }
+  if(op=="burst") {
+    // Run a deterministic input sequence between displayed frames. Each
+    // pair gives a key (zero for coasting) and its duration in ms.
+    auto keys=SDL_GetKeyState(nullptr);
+    int key,duration;
+    if(arg<=0) std::exit(4);
+    while(line>>key>>duration) {
+      if(key<0 || key>=KEYSTATES || duration<0) std::exit(4);
+      if(key) keys[key]=1;
+      for(int ms=0;ms<duration;ms+=arg) nilrider::turn(std::min(arg,duration-ms));
+      if(key) keys[key]=0;
+      }
+    if(!paused) desk::toggle_pause();
+    }
+  if(op=="coast") {
+    desk::driver.ready=false;
+    // Try actual downhill directions at each spawn. A tangent to the
+    // first track can be uphill on a polar track, so it never rolls.
+    for(int i=0;i<32 && curlev->current.timer==0;i++) {
+      curlev->current.heading_angle=i*M_PI/16;
+      nilrider::turn(10);
+      }
+    nilrider::turn(arg);
+    }
+  if(op=="stairs") stepped_display=bool(arg);
+  if(op=="checkpoint") {
+    checkpoint=capture::tick_of(curlev->current);
+    length=isize(curlev->history);
+    }
+  bool ok=true;
+  if(op=="same") ok=checkpoint==capture::tick_of(curlev->current) && length==isize(curlev->history);
+  if(op=="advanced") ok=capture::tick_of(curlev->current)>=arg;
+  if(op=="earlier") ok=capture::tick_of(curlev->current)<checkpoint && isize(curlev->history)<length;
+  if(op=="focus") {
+    ok=false;
+    for(auto& row:dialog::items)
+      if(row.key==arg && row.body==dialog::highlight_text) ok=true;
+    }
+  if(op=="zero") ok=curlev->current.timer==0 && curlev->history.size()==1;
+  if(op=="ready") ok=desk::driver.ready==bool(arg);
+  if(op=="revs") ok=reversals==arg;
+  if(op=="review") ok=desk::driver.after_rewind==bool(arg);
+  if(op=="mouse") ok=desk::mouse_steer==bool(arg);
+  if(op=="centered") ok=(min_gfx_slope==M_PI/2)==bool(arg);
+  if(op=="preview") ok=desk::preview_track==all_levels.at(arg-1);
+  if(op=="position") ok=desk::replay.position==arg;
+  if(op=="at") ok=capture::tick_of(curlev->current)==arg;
+  if(op=="triangles") ok=curlev->current.collected_triangles==arg;
+  if(op=="goals") ok=curlev->current.goals==arg;
+  if(op=="failed") ok=curlev->current.failed==arg;
+  if(op=="practice") ok=desk::in_practice()==bool(arg);
+  if(op=="unranked") ok=loaded_or_planned==bool(arg);
+  if(op=="record") ok=(curlev->records[0][0]!=0)==bool(arg);
+  if(op=="goal_ms") ok=!desk::recordings.empty() && std::llround(desk::recordings.front().first_goal*tps)==arg;
+  if(op=="spool") ok=bool(desk::recording.spool)==bool(arg);
+  if(op=="save_error") ok=desk::recording.failed==bool(arg);
+  if(op=="captures") ok=isize(capture::runs())==arg;
+  if(op=="depth") ok=isize(desk::parents)==arg;
+  if(op=="replay") ok=view_replay==bool(arg);
+  if(op=="paused") ok=paused==bool(arg);
+  if(op=="screen") ok=(current_screen_cfunction()==nilrider::run)==bool(arg);
+  if(op=="geo") ok=(pmodel==mdGeodesic)==bool(arg);
+  if(op=="panel") ok=int(desk::panel)==arg;
+  if(op=="planning") ok=planning_mode==bool(arg);
+  if(op=="track") ok=curlev==all_levels.at(arg-1);
+  if(op=="map") ok=desk::map_view==bool(arg);
+  if(op=="library") ok=isize(capture::runs())>=arg;
+  if(op=="hud") ok=desk::hud==arg;
+  if(op=="lang") ok=desk::zh==bool(arg);
+  if(!ok) { trace<<"FAIL "<<row<<std::endl; std::exit(4); }
+  }

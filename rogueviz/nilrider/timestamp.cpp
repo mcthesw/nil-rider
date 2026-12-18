@@ -1,3 +1,4 @@
+// Modified for Nil Rider Studio on 2026-12-19. See rogueviz/nilrider/studio/NOTICE.md.
 namespace nilrider {
 
 ld timestamp::energy_in_squares() { return vel * vel / (2 * gravity); }
@@ -209,7 +210,14 @@ void timestamp::centerview(level *lev) {
   }
 
 string format_timer(ld t) {
+#if NIL_STUDIO
+  // Time advances in 1 ms ticks. Remove accumulation error before truncating
+  // to hundredths, so 15.800 seconds never renders as 0:15.79.
+  int cs=int(std::llround(t*tps)/10);
+  return format("%d:%02d.%02d", cs/6000, cs/100%60, cs%100);
+#else
   return format("%d:%02d.%02d", int(t / 60), int(t) % 60, int(frac(t) * 100));
+#endif
   }
 
 void timestamp::draw_instruments(level* l) {

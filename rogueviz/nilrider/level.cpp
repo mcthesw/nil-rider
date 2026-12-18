@@ -1,3 +1,4 @@
+// Modified for Nil Rider Studio on 2026-12-19. See rogueviz/nilrider/studio/NOTICE.md.
 namespace nilrider {
 
 const int steps_per_block = 16;
@@ -94,7 +95,17 @@ void level::init_textures() {
 void level::init_shapes() {
   check_cgi();
   string s = "nillevel-" + name;
+#if NIL_STUDIO
+  // The optional staircase mesh is much more expensive than the smooth
+  // floor. Construct it only when the player selects it, once per GL cache.
+  auto steps_key=s+"-steps";
+  bool base_ready=cgi.ext.count(s);
+  bool need_steps=nil && stepped_display && !cgi.ext.count(steps_key);
+  if(base_ready && !need_steps) return;
+  if(need_steps) cgi.ext[steps_key]=nullptr;
+#else
   if(cgi.ext.count(s)) return;
+#endif
   cgi.ext[s] = nullptr;
   
   int tY = isize(map_tiles);
@@ -103,6 +114,9 @@ void level::init_shapes() {
   for(int s=0; s<3; s++) {
     if(euclid && s != 1) continue;
     if(nil && s == 1) continue;
+#if NIL_STUDIO
+    if(s==2 ? !need_steps:base_ready) continue;
+#endif
     cgi.bshape(s == 0 ? shFloor : s == 1 ? shPlanFloor : shStepFloor, PPR::WALL);
     shFloor.flags |= POLY_TRIANGLES;
     shPlanFloor.flags |= POLY_TRIANGLES;
@@ -200,6 +214,9 @@ void level::init_shapes() {
     cgi.finishshape();
     }
 
+#if NIL_STUDIO
+  if(base_ready) { cgi.extra_vertices(); return; }
+#endif
   if(1) {
     cgi.bshape(shField, PPR::WALL);
     shField.flags |= POLY_TRIANGLES;
