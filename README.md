@@ -1,3 +1,28 @@
+# Nil Rider Studio
+
+An unofficial Windows fork of [Nil Rider 1.0 by Zeno Rogue](https://zenorogue.itch.io/nil-rider). This branch builds the standalone game from the original [HyperRogue source](https://github.com/zenorogue/hyperrogue/tree/d55a2022c0d5f7a3f8c13875d5e478601a214a1c/rogueviz/nilrider).
+
+[Windows build](rogueviz/nilrider/studio/BUILD.md) · [中文操作说明](rogueviz/nilrider/studio/README.md) · [Source and license](rogueviz/nilrider/studio/NOTICE.md)
+
+### Ride and replay
+
+- Start with **Enter**. Use **T** to pick a track and **G** to check goals. **A/D** turn. Gravity moves the wheel. **R** restarts immediately and holding **B** rewinds. Release to pause, then press Space or steer to resume.
+- Rides save automatically in `Captures`. **H** opens saved runs. **Space** pauses playback. Press **L** to switch between English and Simplified Chinese at the current position. In the route editor, L still toggles contour lines.
+- **↑/↓** jump between pickups. **←/→** seek one second. Pause a manual replay and press **Enter** to take over for practice. The original stays intact. Practice saves separately and does not count towards records. **Esc** returns to the replay.
+- **F6** switches between geodesic, constant-direction and overhead views. **F9** cycles HUD visibility.
+
+### Export the same ride in two languages
+
+In the built game's directory, run the following command on your latest completed ride.
+
+```powershell
+.\Slice.cmd --language both
+```
+
+The two silent videos share one frame table. Add `--views` for all three cameras or pass a specific capture directory after `Slice.cmd`. With no options the script exports only data tables. Replay reconstructs simulation time. It does not capture live audio, keystrokes or menu time.
+
+---
+
 # HyperRogue
 <p align="right">
 <a href="https://travis-ci.org/zenorogue/hyperrogue/builds">
