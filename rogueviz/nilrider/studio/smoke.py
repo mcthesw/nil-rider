@@ -38,6 +38,8 @@ def smoke(app, assets):
     with TemporaryDirectory(prefix="nil-check-") as temporary:
         cwd = Path(temporary)
         shutil.copyfile(assets / "DejaVuSans-Bold.ttf", cwd / "DejaVuSans-Bold.ttf")
+        for track in (2, 9, 10):
+            check(app, cwd, f"t {track % 10} enter track={track} goal_cases=")
         # Menu and live input cases include the exact accidental combinations
         # from the recording. Inject only into this process's private SDL state.
         check(app, cwd, """

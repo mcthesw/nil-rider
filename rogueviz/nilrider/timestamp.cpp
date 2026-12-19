@@ -86,13 +86,13 @@ bool timestamp::collect(level *lev) {
       }
     }
 
-  int gid = 0;
-  for(auto& g: lev->goals) {
+  // A settled goal still owns its slot in the bit masks and score table.
+  for(int gid=0; gid<isize(lev->goals); ++gid) {
     bool gfailed = failed & Flag(gid);
     bool gsuccess = goals & Flag(gid);
     if(gfailed || gsuccess) continue;
     checkerparam cp {this, lev, reversals};
-    auto res = g.check(cp);
+    auto res = lev->goals[gid].check(cp);
     if(res == grFailed) {
       failed |= Flag(gid);
       }
@@ -108,7 +108,6 @@ bool timestamp::collect(level *lev) {
           }
         }
       }
-    gid++;
     }
 
   return true;

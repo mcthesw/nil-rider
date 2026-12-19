@@ -1,6 +1,6 @@
 # Nil Rider 录制版
 
-[Nil Rider](https://zenorogue.itch.io/nil-rider) 由 Zeno Rogue 创作。这个非官方 Windows 版本沿用原作菜单、画面、骑行物理和目标判定，增加中文、回放控制与导出。原版和录制版的窗口名与进程名相同，录制时只开一份。
+[Nil Rider](https://zenorogue.itch.io/nil-rider) 由 Zeno Rogue 创作。这个非官方 Windows 版本沿用原作菜单、画面和骑行物理，增加中文、回放控制与导出。原版和录制版的窗口名与进程名相同，录制时只开一份。
 
 **开骑就自动保存轨迹，无需按 F8。** 按 **H** 找回放，有奖杯的那局标有「达标」和用时。
 
@@ -62,4 +62,5 @@
 ## 来源和已知差异
 
 - [游戏源码](https://github.com/zenorogue/hyperrogue/tree/d55a2022c0d5f7a3f8c13875d5e478601a214a1c/rogueviz/nilrider) 随附的许可文本见 `COPYING`。中文由 Windows 本机字体显示。保留原配乐时，核对 Twenty-Seven 的署名和 `hyperrogue-music.txt`，音效见 `sounds/credits.txt`。
-- 长直道的停稳目标在原作英文里写 1 分 45 秒。录制版的中英文均按原作判定 `fullstop_check(75, 999)` 显示 75 秒。原作多目标判定还可能跳过后续目标，导出保留游戏实际给出的结果。
+- 长直道的停车杯按原作英文说明改为 **105 秒内拿到三角并停稳**。金杯仍限 75 秒，守左杯仍限 120 秒。三杯可以分开拿。
+- 各杯独立判定，规划路线也会检查最后一帧。旧回放保留原来的结果，不补发奖杯。

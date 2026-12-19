@@ -1,10 +1,21 @@
+// Modified for Nil Rider Studio on 2026-12-19. See rogueviz/nilrider/studio/NOTICE.md.
 namespace nilrider {
 
 bool all(checkerparam c) { return c.t->collected_triangles == Flag(isize(c.l->triangles))-1; }
 
+static bool over_limit(checkerparam c, ld time_limit, ld rev_limit) {
+  #if NIL_STUDIO
+  // Summing 0.001 s per tick can put the exact finishing tick just over
+  // the deadline. Compare ticks without changing the recorded timestamps.
+  return std::llround(c.t->timer * tps) > std::llround(time_limit * tps) || c.rev > rev_limit;
+  #else
+  return c.t->timer > time_limit || c.rev > rev_limit;
+  #endif
+  }
+
 goalchecker basic_check(ld time_limit, ld rev_limit) {
   return [=] (checkerparam c) {
-    if(c.t->timer > time_limit || c.rev > rev_limit) return grFailed;
+    if(over_limit(c, time_limit, rev_limit)) return grFailed;
     if(all(c)) return grSuccess;
     return grNone;
     };
@@ -12,7 +23,7 @@ goalchecker basic_check(ld time_limit, ld rev_limit) {
 
 goalchecker get_any(ld time_limit, ld rev_limit) {
   return [=] (checkerparam c) {
-    if(c.t->timer > time_limit || c.rev > rev_limit) return grFailed;
+    if(over_limit(c, time_limit, rev_limit)) return grFailed;
     if(c.t->collected_triangles) return grSuccess;
     return grNone;
     };
@@ -20,7 +31,7 @@ goalchecker get_any(ld time_limit, ld rev_limit) {
 
 goalchecker get_ordered(ld time_limit, ld rev_limit) {
   return [=] (checkerparam c) {
-    if(c.t->timer > time_limit || c.rev > rev_limit) return grFailed;
+    if(over_limit(c, time_limit, rev_limit)) return grFailed;
     if(c.t->collected_triangles & (c.t->collected_triangles+1)) return grFailed;
     if(all(c)) return grSuccess;
     return grNone;
@@ -29,7 +40,7 @@ goalchecker get_ordered(ld time_limit, ld rev_limit) {
 
 goalchecker yplus_check(ld time_limit, ld rev_limit) {
   return [=] (checkerparam c) {
-    if(c.t->timer > time_limit || c.rev > rev_limit) return grFailed;
+    if(over_limit(c, time_limit, rev_limit)) return grFailed;
     if(c.t->where[1] < 0) return grFailed;
     if(all(c)) return grSuccess;
     return grNone;
@@ -38,7 +49,7 @@ goalchecker yplus_check(ld time_limit, ld rev_limit) {
 
 goalchecker fullstop_check(ld time_limit, ld rev_limit) {
   return [=] (checkerparam c) {
-    if(c.t->timer > time_limit || c.rev > rev_limit) return grFailed;
+    if(over_limit(c, time_limit, rev_limit)) return grFailed;
     if(all(c) && c.t->vel == 0) return grSuccess;
     return grNone;
     };
@@ -368,7 +379,11 @@ level longtrack(
     // the solver[0.25] result is 1:08.56 (reduced to 1:08.45 by removing some points)
     goal{0xFFD500, "Collect the triangle in below 1:15", basic_check(75, 999)},
     // the solver[0.25] + some manual modifications achieves 1:37.44
+    #if NIL_STUDIO
+    goal{0xFF4040, "Collect the triangle and come to a stop within 1:45", fullstop_check(105, 999)},
+    #else
     goal{0xFF4040, "Stop where the triangle is in below 1:45", fullstop_check(75, 999)},
+    #endif
     // the solver[0.25] result is 1:45.52
     goal{0x303030, "Reach the triangle without going on the right side of the road below 2:00", yplus_check(120, 999)},
     }

@@ -1,4 +1,56 @@
 // Compiled only into the isolated test executable. Events stay in SDL's queue.
+// Use the real track predicates with synthetic samples in a throwaway session.
+// Keep these unranked so a check cannot create records or touch the ride.
+static bool goal_cases(nilrider::level& track) {
+  using namespace nilrider;
+  dynamicval<bool> unranked(loaded_or_planned, true);
+  dynamicval<bool> manual(planning_mode, false);
+  dynamicval<vector<ld>> scores(track.current_score, vector<ld>(track.goals.size()));
+  auto at = track.start;
+  auto sample = [&](ld seconds, bool pickup, ld speed, int won, int missed) {
+    at.timer = seconds;
+    at.vel = speed;
+    if(pickup) at.where = track.triangles.front().where;
+    return at.collect(&track) && at.goals == won && at.failed == missed;
+    };
+  if(&track == &spirallev)
+    return sample(61, false, 1, 0, 1) && sample(70, true, 1, 2, 1);
+  if(&track == &hilbertlev)
+    return sample(56, false, 1, 0, 1) && sample(60, true, 1, 2, 1);
+  if(&track != &longtrack) return false;
+
+  if(track_goal(&track, 1, false).find("1:45") == string::npos ||
+     track_goal(&track, 1, true).find("1 分 45 秒") == string::npos) return false;
+  // Match the actual clock, including floating point drift at the deadline.
+  auto clock_at = [](int seconds) {
+    ld time = 0;
+    for(int i=0; i<seconds*tps; ++i) time += 1./tps;
+    return time;
+    };
+  if(!sample(clock_at(75), true, 1, 5, 0) || !sample(105.001, false, 0, 5, 2)) return false;
+  at = track.start;
+  if(!sample(75.001, false, 1, 0, 1) || !sample(97.44, true, 0, 6, 1)) return false;
+  // After the first two deadlines, a legal finish still earns the third cup.
+  at = track.start;
+  if(!sample(110, false, 1, 0, 3) || !sample(clock_at(120), true, 1, 4, 3)) return false;
+  at = track.start;
+  if(!sample(110, false, 1, 0, 3) || !sample(120.001, true, 1, 0, 7)) return false;
+  at = track.start;
+  at.where[1] = -.01;
+  if(!sample(1, false, 1, 0, 4) || !sample(115, true, 1, 0, 7)) return false;
+  // A stop in the last sample must neither vanish nor overwrite earlier times.
+  at = track.start;
+  if(!sample(68, true, 1, 5, 0)) return false;
+  dynamicval<vector<timestamp>> history(track.history, {track.start, at});
+  dynamicval<plan_t> path(track.plan, {{track.start.where, hpxy(0,0)}, {at.where, hpxy(0,0)}});
+  auto& last = track.history.back();
+  last.t = 1;
+  last.vel = 0;
+  last.timer = clock_at(105);
+  if(track.simulate() || last.goals != 7 || last.failed) return false;
+  return track.current_score == vector<ld>{68,last.timer,68};
+  }
+
 void check_frame() {
   using namespace nilrider;
   // Offline replay owns its own frame clock and termination.
@@ -113,6 +165,7 @@ void check_frame() {
     length=isize(curlev->history);
     }
   bool ok=true;
+  if(op=="goal_cases") ok=goal_cases(*curlev);
   if(op=="same") ok=checkpoint==capture::tick_of(curlev->current) && length==isize(curlev->history);
   if(op=="advanced") ok=capture::tick_of(curlev->current)>=arg;
   if(op=="earlier") ok=capture::tick_of(curlev->current)<checkpoint && isize(curlev->history)<length;

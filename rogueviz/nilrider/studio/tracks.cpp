@@ -21,10 +21,8 @@ const map<string, text>& chinese() {
     {"A Long Track", {
       "长直道",
       "主路和垂直于它的直线都是水平的。",
-      // The English text says 1:45, but fullstop_check(75, 999) tests for
-      // a stop after collecting the triangle, with a 75-second limit.
       {"1 分 15 秒内拿到三角",
-       "1 分 15 秒内拿到三角并停稳",
+       "1 分 45 秒内拿到三角并停稳",
        "2 分钟内拿到三角，全程留在中线或左侧"}
       }},
 
@@ -114,10 +112,6 @@ string track_help(level *l, bool zh) {
 
 string track_goal(level *l, int index, bool zh) {
   if(!l || index < 0 || index >= isize(l->goals)) return {};
-  // Display the same time limit as the predicate in both languages.
-  // Keep the original track and archive data intact.
-  if(!zh && l==&longtrack && index==1)
-    return "Collect the triangle and come to a stop within 1:15";
   auto labels = track_i18n::lookup(l, zh);
   if(labels && index < isize(labels->goals)) return labels->goals[index];
   return l->goals[index].desc;

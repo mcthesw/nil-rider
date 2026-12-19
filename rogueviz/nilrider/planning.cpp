@@ -1,3 +1,4 @@
+// Modified for Nil Rider Studio on 2026-12-19. See rogueviz/nilrider/studio/NOTICE.md.
 namespace nilrider {
 
 hyperpoint get_spline(ld t);
@@ -8,7 +9,13 @@ bool level::simulate() {
     history.push_back(start);
   auto at = history.back();
   
-  if(at.t >= isize(plan) - 1.001) return false;
+  // tick() checks the position before moving. At the end of a plan there
+  // is no next sample to carry a pickup or a full stop into the replay.
+  auto finish = [&]() {
+    if(history.size() > 1) history.back().collect(this);
+    return false;
+    };
+  if(at.t >= isize(plan) - 1.001) return finish();
   
   ld goal_t;
   
@@ -54,7 +61,7 @@ bool level::simulate() {
   history.back() = at;
   
   at.be_consistent();
-  if(!at.tick(this)) return false;
+  if(!at.tick(this)) return finish();
   at.t = goal_t;
   history.push_back(at);
   
