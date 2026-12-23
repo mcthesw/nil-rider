@@ -254,6 +254,7 @@ void toggle_pause() {
 
 void toggle_replay() {
   if(view_replay) { replay.leave(); return; }
+  if(planning_mode) pen::finish_simulation(*curlev);
   if(curlev->history.empty() ||
      (planning_mode ? curlev->history.back().timer : curlev->current.timer) <= 0) {
     tell(tr("有了行驶轨迹才能回放", "Ride a little before replaying"));
@@ -313,7 +314,8 @@ void start_track(level *track,bool planning) {
   clear_path(curlev);
   driver.reset();
   std::fill(curlev->current_score.begin(),curlev->current_score.end(),0);
-  if(planning) { curlev->plan.clear(); curlev->init_plan(); planmode='p'; }
+  pen::reset_session();
+  if(planning) { curlev->plan.clear(); curlev->init_plan(); planmode='b'; }
   parents.clear();
   show({page::ride,0});
   curlev->current.centerview(curlev);

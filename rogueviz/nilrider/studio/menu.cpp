@@ -110,9 +110,12 @@ void help() {
     info(tr("A / D 转向    空格暂停或继续","A / D  steer    Space  pause or resume"));
     }
   else if(planning_mode && !view_replay) {
-    info(tr("A 添加路径点，拖动调整方向","A  add a point and drag to set its direction"));
-    info(tr("M 移动控制点    I 插入    D 删除","M  move     I  insert     D  delete"));
-    info(tr("P 平移    滚轮缩放    L 等高线","P  pan     wheel  zoom     L  contours"));
+    info(tr("B 钢笔    单击落点，拖出手柄，点在线上插入","B  pen    Click to add, drag to curve, click path to insert"));
+    info(tr("右键删点    右键空白处回钢笔    Alt 拖单侧手柄","Right-click a point to delete, blank space for pen    Alt  split handles"));
+    info(tr("Ctrl+Z 撤销    Ctrl+Shift+Z 或 Ctrl+Y 重做","Ctrl+Z  undo    Ctrl+Shift+Z or Ctrl+Y  redo"));
+    info(tr("A 强制加点    M 移动    I 插入    D 删除","A  append even over a point    M  move    I  insert    D  delete"));
+    info(tr("Shift 锁定方向    方向键微调    拖动中按 Esc 取消","Shift  45-degree steps    Arrows  nudge    Esc  cancel drag"));
+    info(tr("空格拖动平移    滚轮缩放    L 等高线","Space + drag to pan    Wheel to zoom    L  contours"));
     info(tr("Tab 预演    Esc 回到规划","Tab  simulate     Esc  return to plan"));
     }
   else {

@@ -1,3 +1,5 @@
+#include "pen_input.cpp"
+
 namespace hr {
 
 #include "translations.cpp"

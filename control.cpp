@@ -1,3 +1,4 @@
+// Modified for Nil Rider Studio on 2026-12-19. See rogueviz/nilrider/studio/NOTICE.md.
 // Hyperbolic Rogue -- control
 // Copyright (C) 2011-2019 Zeno Rogue, see 'hyper.cpp' for details
 
@@ -989,6 +990,12 @@ EX void mainloopiter() {
 EX bool need_refresh;
 
 EX void handle_event(SDL_Event& ev) {
+  #if NIL_STUDIO
+  // Let the planner see the exact press/release coordinates and modifiers
+  // before the host maps modified clicks to other mouse buttons.
+  extern bool studio_plan_event(const SDL_Event&);
+  if(studio_plan_event(ev)) return;
+  #endif
   bool normal = cmode & sm::NORMAL;
     DEBB(DF_GRAPH, ("got event type #%d\n", ev.type));
     int sym = 0;

@@ -72,7 +72,7 @@ hyperpoint level::get_spline(ld t) {
   int i = t;
   if(i == isize(plan) - 1) return plan.back().at;
   ld tf = t - i;
-  return plan[i].at * (1-tf) * (1-tf) * (1+2*tf) + plan[i+1].at * (tf*tf * (3-2*tf)) + plan[i].vel * tf * (1-tf) * (1-tf) - plan[i+1].vel * tf * tf * (1-tf);
+  return plan[i].at * (1-tf) * (1-tf) * (1+2*tf) + plan[i+1].at * (tf*tf * (3-2*tf)) + plan[i].vel * tf * (1-tf) * (1-tf) - plan[i+1].incoming() * tf * tf * (1-tf);
   }
 
 hyperpoint mousept;
@@ -81,6 +81,9 @@ ld closest_t;
 
 char planmode = 'p';
 vector<pair<char, string> > buttons = {
+  #if NIL_STUDIO
+  {'b', "pen"},
+  #endif
   {'p', "pan"}, {'a', "add"}, {'m', "move"}, {'i', "insert"}, {'d', "delete"}, {'l', "levels"}
   };
 
@@ -101,6 +104,11 @@ void level::compute_plan_transform() {
   }
 
 bool restored = false;
+
+#if NIL_STUDIO
+#include "studio/pen.cpp"
+#include "studio/speed_path.cpp"
+#endif
 
 void level::draw_planning_screen() {
   if(just_refreshing) return;
@@ -138,6 +146,9 @@ void level::draw_planning_screen() {
 
   box = inHighQual ? scr_to_map(hpxy(10, 0))[0] - scr_to_map(hpxy(0,0))[0] : scr_to_map(hpxy(mousex + 5, mousey))[0] - mousept[0];
   
+  #if NIL_STUDIO
+  pen::canvas.update(scr_to_map(hpxy(0,0)), box / 5, vid.xres, vid.yres);
+  #endif
   /* draw the map */
   auto& p = queuepolyat(T, shPlanFloor, 0xFFFFFFFF, PPR::FLOOR);
   p.tinf = &uniltinf;
@@ -162,6 +173,11 @@ void level::draw_planning_screen() {
     draw_sq(levellines_for, 0xFFC0FFFF, PPR::ITEM);
 
   /* draw the plan */
+  if(history.empty()) history.push_back(start);
+  #if NIL_STUDIO
+  pen::speed_path(*this);
+  pen::draw_knots(*this,draw_sq,draw_line);
+  #else
   for(auto& pp: plan) {
     draw_sq(pp.at - pp.vel, 0xFF8080FF, PPR::ITEM);
     draw_sq(pp.at + pp.vel, 0x80FF80FF, PPR::ITEM);
@@ -170,27 +186,30 @@ void level::draw_planning_screen() {
     }
   
   bool after = false;
-  
-  if(history.empty()) history.push_back(start);
-  
-  closest_t = history.back().t;
-  ld closest_dist = box * 2;
-
   vid.linewidth *= 3;
+  #endif
+  
+  closest_t = min<ld>(history.back().t,isize(plan)-1);
+  ld closest_dist = 4*box*box;
+
   int ps = isize(plan);
   for(int t=0; t<=100*(ps-1); t++) {
     ld tt = t / 100.;
+    hyperpoint h = get_spline(tt);
+    #if !NIL_STUDIO
     if(tt > history.back().t && !after) {
       queuecurve(T, 0xFFFFFFC0, 0, PPR::LIZEYE);
       after = true;
       }
-    hyperpoint h = get_spline(tt);
     curvepoint(hpxy(h[0], h[1]));
+    #endif
     ld dist = sqhypot_d(2, h - mousept);
     if(dist < closest_dist) closest_dist = dist, closest_t = tt;
     }
+  #if !NIL_STUDIO
   queuecurve(T, after ? 0xFF8080C0 : 0xFFFFFFC0, 0, PPR::LIZEYE);
   vid.linewidth /= 3;  
+  #endif
     
   if(!history.empty()) {
     int mint = 0, maxt = isize(history)-1;
@@ -204,8 +223,14 @@ void level::draw_planning_screen() {
     }
 
   draw_sq(get_spline(closest_t), 0x8080FFFF, PPR::ITEM);
+  #if NIL_STUDIO
+  if(pen::tool.before.points.empty()) draw_sq(current.where, 0xFF8000FF, PPR::ITEM);
+  if(!pen::tool.dragging() && mousey < vid.yres-2*vid.fsize)
+    draw_sq(mousept, 0x8080FFFF, PPR::ITEM);
+  #else
   draw_sq(current.where, 0xFF8000FF, PPR::ITEM);
-  draw_sq(mousept, 0x8080FFFF, PPR::ITEM);  
+  draw_sq(mousept, 0x8080FFFF, PPR::ITEM);
+  #endif
   
   quickqueue();
 
@@ -220,11 +245,17 @@ int move_id = -1, move_dir = 0;
 bool level::handle_planning(int sym, int uni) {
   if(sym == PSEUDOKEY_WHEELUP || sym == SDLK_PAGEUP) {
     dynamicval<eGeometry> g(geometry, gEuclid);
+    #if NIL_STUDIO
+    pen::canvas.zoom(mousex,mousey,1.2);
+    #endif
     plan_transform.T = atscreenpos(mousex, mousey, 1.2) * inverse(atscreenpos(mousex, mousey, 1)) * plan_transform.T;
     return true;
     }
   if(sym == PSEUDOKEY_WHEELDOWN || sym == SDLK_PAGEDOWN) {
     dynamicval<eGeometry> g(geometry, gEuclid);
+    #if NIL_STUDIO
+    pen::canvas.zoom(mousex,mousey,1./1.2);
+    #endif
     plan_transform.T = atscreenpos(mousex, mousey, 1) * inverse(atscreenpos(mousex, mousey, 1.2)) * plan_transform.T;
     return true;
     }
@@ -232,6 +263,9 @@ bool level::handle_planning(int sym, int uni) {
     if(uni == 'l' && planmode == 'l') new_levellines_for[3] = 0;
     planmode = uni; return true;
     }
+  #if NIL_STUDIO
+  return false; // Pen gestures arrive before the generic mouse translations.
+  #else
   auto clean_history_to = [&] (int i) {
     while(history.size() > 1 && history.back().t > i) history.pop_back();
     };
@@ -325,6 +359,7 @@ bool level::handle_planning(int sym, int uni) {
     default:
       return false;
     }
+  #endif
   }
 
 }

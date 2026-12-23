@@ -58,6 +58,8 @@ void step_frame(int direction) {
   replay.seek(std::lround((now+direction)*1000./60));
   }
 
+constexpr int undo_plan=2510, redo_plan=2511;
+
 void ride_key(int sym,int uni) {
   int k=sym ? sym:uni;
   // The host turns a right-click into F1, but sends no character with it.
@@ -112,6 +114,10 @@ void ride_key(int sym,int uni) {
   if(k=='t' && !in_practice()) { select_track(); return; }
   if(k=='h' && !in_practice()) { open(page::library); return; }
   if(planning_mode) {
+    if(k==undo_plan || k==redo_plan) {
+      if(pen::tool.step(*curlev,k==redo_plan)) notice_until=0;
+      return;
+      }
     if(k==SDLK_TAB) { toggle_replay(); return; }
     curlev->handle_planning(sym,uni);
     return;
@@ -129,6 +135,7 @@ void ride_key(int sym,int uni) {
 
 string planning_label(char c) {
   switch(c) {
+    case 'b': return tr("钢笔","Pen");
     case 'a': return tr("加点","Add");
     case 'p': return tr("平移","Pan");
     case 'm': return tr("移动","Move");
@@ -137,6 +144,20 @@ string planning_label(char c) {
     case 'l': return tr("等高线","Contours");
     }
   return {};
+  }
+
+void speed_legend() {
+  int size=vid.fsize*4/5;
+  int x=vid.fsize;
+  // The three dial centres are fixed at y=80 with radius 40, even in 4K.
+  int y=vid.fsize+size/2<40 ? vid.fsize : 120+size;
+  auto key=[&](color_t col,string label) {
+    displayfr(x,y,1,size,label,col>>8,0);
+    x+=textwidth(size,label)+size;
+    };
+  key(pen::gaining,tr("加速","Speeding up"));
+  key(pen::steady,tr("近匀速","Steady"));
+  key(pen::losing,tr("减速","Slowing down"));
   }
 
 void controls() {
@@ -163,8 +184,15 @@ void controls() {
       x+=textwidth(vid.fsize,label)+vid.fsize;
       };
     if(planning_mode && !view_replay) {
+      if(curlev->plan.size()>1 && hud!=2) speed_legend();
       for(auto& b:buttons) button(b.first,planning_label(b.first),planmode==b.first ? 0xFFD500:dialog::dialogcolor);
       button(SDLK_TAB,tr("预演","simulation"));
+      auto undo=tr("撤销","Undo"), redo=tr("重做","Redo");
+      auto menu=tr("菜单 [Esc]","menu [Esc]");
+      if(x+textwidth(vid.fsize,undo+redo+menu)+3*vid.fsize<=vid.xres) {
+        button(undo_plan,undo,pen::tool.past.empty() ? 0x737373 : dialog::dialogcolor);
+        button(redo_plan,redo,pen::tool.future.empty() ? 0x737373 : dialog::dialogcolor);
+        }
       }
     else {
       if(view_replay) button(SDLK_ESCAPE,tr("退出回放 [Esc]","leave replay [Esc]"),0xFF0000);
@@ -213,11 +241,10 @@ void run() {
   #endif
   gamescreen();
   if(planning_mode && !view_replay) {
+    if(pen::canvas.resized(vid.xres,vid.yres)) recompute_plan_transform=true;
     curlev->draw_planning_screen();
-    if(!holdmouse && !just_refreshing) {
-      auto until=SDL_GetTicks()+12;
-      while(SDL_GetTicks()<until && curlev->simulate()) {}
-      }
+    if(!pen::tool.dragging() && !just_refreshing)
+      pen::simulate_frame(*curlev);
     }
   else if(desk::map_view) desk::draw_overhead();
   if(desk::hud!=2 && !desk::map_view && !just_refreshing)

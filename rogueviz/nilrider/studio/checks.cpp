@@ -82,6 +82,33 @@ void check_frame() {
   if(op=="interrupt") {trace.flush(); std::_Exit(0);}
   if(op=="close") {SDL_Event ev{}; ev.type=SDL_QUIT; SDL_PushEvent(&ev); waiting=20;}
   if(op=="wait") waiting=arg;
+  if(op=="mods") {
+    // SDL 1.2 does not derive modifier state from events pushed by the test.
+    int bits=0;
+    if(arg0=="ctrl") bits=KMOD_LCTRL;
+    else if(arg0=="ctrl+shift") bits=KMOD_LCTRL | KMOD_LSHIFT;
+    else if(arg0=="alt") bits=KMOD_LALT;
+    else if(arg0=="shift") bits=KMOD_LSHIFT;
+    else if(arg0!="none" && arg0!="0") std::exit(4);
+    SDL_SetModState(SDLMod(bits));
+    auto keys=SDL_GetKeyState(nullptr);
+    keys[SDLK_LCTRL]=bool(bits & KMOD_LCTRL);
+    keys[SDLK_LSHIFT]=bool(bits & KMOD_LSHIFT);
+    keys[SDLK_LALT]=bool(bits & KMOD_LALT);
+    }
+  if(op=="pos") {
+    int y;
+    if(!(line>>y) || arg<0 || arg>=vid.xres || y<0 || y>=vid.yres) std::exit(4);
+    SDL_Event ev{};
+    ev.type=SDL_MOUSEMOTION;
+    ev.motion.x=arg;
+    ev.motion.y=y;
+    ev.motion.xrel=arg-mousex;
+    ev.motion.yrel=y-mousey;
+    ev.motion.state=mousepressed ? SDL_BUTTON_LMASK : 0;
+    SDL_PushEvent(&ev);
+    waiting=2;
+    }
   if(op=="hold" || op=="release") {
     // SDL 1.2 does not update its held-key array for SDL_PushEvent.
     // Only this isolated test process reads the synthetic held states.
@@ -102,17 +129,17 @@ void check_frame() {
     SDL_PushEvent(&ev);
     waiting=2;
     }
-  if(op=="click") {
+  if(op=="click" || op=="press" || op=="lift") {
     SDL_Event ev{};
     ev.type=SDL_MOUSEBUTTONDOWN;
     ev.button.button=arg;
     ev.button.x=mousex;
     ev.button.y=mousey;
     ev.button.state=SDL_PRESSED;
-    SDL_PushEvent(&ev);
+    if(op!="lift") SDL_PushEvent(&ev);
     ev.type=SDL_MOUSEBUTTONUP;
     ev.button.state=SDL_RELEASED;
-    SDL_PushEvent(&ev);
+    if(op!="press") SDL_PushEvent(&ev);
     waiting=2;
     }
   if(op=="key") {
@@ -120,7 +147,10 @@ void check_frame() {
     ev.type=SDL_KEYDOWN;
     ev.key.state=SDL_PRESSED;
     ev.key.keysym.sym=SDLKey(arg);
+    ev.key.keysym.mod=SDL_GetModState();
     ev.key.keysym.unicode=arg<128 ? arg:0;
+    if((ev.key.keysym.mod & KMOD_CTRL) && arg>='a' && arg<='z')
+      ev.key.keysym.unicode=arg-'a'+1;
     SDL_PushEvent(&ev);
     ev.type=SDL_KEYUP;
     ev.key.state=SDL_RELEASED;
@@ -166,6 +196,20 @@ void check_frame() {
     }
   bool ok=true;
   if(op=="goal_cases") ok=goal_cases(*curlev);
+  if(op=="points") ok=isize(curlev->plan)==arg;
+  if(op=="tool") ok=arg0.size()==1 && planmode==arg0[0];
+  if(op=="anchor" || op=="outgoing" || op=="incoming") {
+    ok=arg>=0 && arg<isize(curlev->plan);
+    if(ok) {
+      auto& p=curlev->plan[arg];
+      auto target=p.at;
+      if(op=="outgoing") target=target+p.vel*(1./3);
+      if(op=="incoming") target=target-p.incoming()*(1./3);
+      // box is the map-space width of five pixels. Allow two pixels for rounding.
+      ok=std::hypot(target[0]-mousept[0],target[1]-mousept[1])<=std::abs(box)*.4;
+      if(!ok) trace<<"target "<<target[0]<<" "<<target[1]<<" cursor "<<mousept[0]<<" "<<mousept[1]<<std::endl;
+      }
+    }
   if(op=="same") ok=checkpoint==capture::tick_of(curlev->current) && length==isize(curlev->history);
   if(op=="advanced") ok=capture::tick_of(curlev->current)>=arg;
   if(op=="earlier") ok=capture::tick_of(curlev->current)<checkpoint && isize(curlev->history)<length;

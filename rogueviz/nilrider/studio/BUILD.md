@@ -47,6 +47,7 @@ Run from the repository root after copying the runtime files. The interactive te
 python -B "$src/capture_test.py"
 python -B "$src/build.py" --toolchain $toolchain --deps $deps --release --qa --out "$bin/check.exe"
 python -B "$src/smoke.py" "$bin/check.exe" --assets $assets
+python -B "$src/pen_test.py" "$bin/check.exe" --assets $assets
 python -B "$src/autosave_test.py" "$bin/check.exe" --assets $assets
 python -B "$src/replay_test.py" "$bin/check.exe" --assets $assets
 ```

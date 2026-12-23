@@ -59,7 +59,9 @@ void clear_capture() {
 }
 
 bool keep_plan() {
-  if(!planning_mode || view_replay || curlev->history.size()<2) return true;
+  if(!planning_mode || view_replay) return true;
+  pen::finish_simulation(*curlev);
+  if(curlev->history.size()<2) return true;
   // Only an actual simulated path is a recording. Moving the cursor is not.
   auto& rows=curlev->history;
   capture::fingerprint hash;

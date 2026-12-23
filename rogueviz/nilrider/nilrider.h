@@ -1,3 +1,4 @@
+// Modified for Nil Rider Studio on 2026-12-19. See rogueviz/nilrider/studio/NOTICE.md.
 #include "../rogueviz.h"
 
 namespace nilrider {
@@ -31,7 +32,15 @@ struct timestamp {
 struct planpoint {
   hyperpoint at;
   hyperpoint vel;
-  planpoint(hyperpoint a, hyperpoint v): at(a), vel(v) {};
+  planpoint(hyperpoint a, hyperpoint v): at(a), vel(v) {}
+  #if NIL_STUDIO
+  // Cubic Hermite derivatives. A legacy point starts with matching tangents.
+  hyperpoint in_vel = vel;
+  bool smooth = true;
+  const hyperpoint& incoming() const { return in_vel; }
+  #else
+  const hyperpoint& incoming() const { return vel; }
+  #endif
   };
 
 using plan_t = vector<planpoint>;
