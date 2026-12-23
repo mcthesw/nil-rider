@@ -120,7 +120,7 @@ void help() {
     }
   else {
     info(tr("向下坡转弯起步，平路靠惯性滑行","turn downhill to start, coast on level ground"));
-    info(tr("A / D 或左右键转向    W / S 调镜头    C 回正","A / D or arrows  steer    W / S  tilt camera    C  reset view"));
+    info(tr("A / D 或左右键转向    W 抬头  S 低头    C 复位","A / D or arrows  steer    W up  S down    C reset"));
     info(tr("按住左 Ctrl 微调    按住 B 倒带","hold left Ctrl for precision     hold B to rewind"));
     info(tr("松开 B 停住，按空格或转向继续","release B to stop, steer or press Space to resume"));
     info(tr("空格或 P 暂停    R 重来    T 选关","Space or P  pause     R  restart     T  tracks"));

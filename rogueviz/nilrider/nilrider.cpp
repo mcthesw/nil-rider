@@ -1,4 +1,4 @@
-// Modified for Nil Rider Studio on 2026-12-19. See rogueviz/nilrider/studio/NOTICE.md.
+// Modified for Nil Rider Studio on 2026-12-19 and 2026-12-24. See rogueviz/nilrider/studio/NOTICE.md.
 #ifndef NIL_STUDIO
 #define NIL_STUDIO 0
 #endif
@@ -138,8 +138,12 @@ bool turn(int delta) {
   if(a[16+4]) mul /= 5;
   if(a[16+3] && !paused) curlev->current.heading_angle -= aimspeed_key_x * mul * delta / 1000.;
   if(a[16+1] && !paused) curlev->current.heading_angle += aimspeed_key_x * mul * delta / 1000.;
-  if(a[16+2] && !paused) min_gfx_slope -= aimspeed_key_y * mul * delta / 1000.;
-  if(a[16+0] && !paused) min_gfx_slope += aimspeed_key_y * mul * delta / 1000.;
+  ld tilt = aimspeed_key_y * mul * delta / 1000.;
+#if !NIL_STUDIO
+  tilt = -tilt;
+#endif
+  if(a[16+2] && !paused) min_gfx_slope += tilt;
+  if(a[16+0] && !paused) min_gfx_slope -= tilt;
 
 #if NIL_STUDIO
   if(desk::mouse_steer) {
@@ -434,6 +438,25 @@ void settings() {
   add_edit(aimspeed_mouse_y);
   add_edit(whrad);
   add_edit(whdist);
+#if NIL_STUDIO
+  // Menu activation only, using a synthetic key for click and Enter.
+  constexpr int camera_mode = 0x4100;
+  using mode = desk::camera_mode;
+  auto label = [] {
+    if(desk::camera == mode::automatic) return XLAT("Camera: automatic");
+    return desk::camera == mode::fixed ? XLAT("Camera: fixed pitch") : XLAT("Camera: follow slope");
+    };
+  dialog::addBigItem(label(), camera_mode);
+  dialog::lastItem().scale = 100;
+  dialog::lastItem().color = dialog::dialogcolor;
+  dialog::add_action([label] {
+    desk::camera = desk::camera == mode::automatic ? mode::fixed :
+      desk::camera == mode::fixed ? mode::original : mode::automatic;
+    dialog::highlight_text = label();
+    desk::reset_pitch();
+    curlev->current.centerview(curlev);
+    });
+#endif
   add_edit(min_gfx_slope);
   add_edit(stepped_display);
   dialog::addItem(XLAT("projection"), 'P');
@@ -668,6 +691,7 @@ void initialize() {
   nilrider_keys();
 #if NIL_STUDIO
   desk::read_options();
+  desk::reset_pitch();
   desk::begin_recording_service();
   // Steering and rewind use held state. Do not repeat one-shot actions
   // (Enter, Esc, restart, export) across consecutive screens.
@@ -744,18 +768,29 @@ auto celldemo = arg::add3("-unilcycle", initialize) + arg::add3("-unilplan", [] 
     param_f(aimspeed_key_x, "nilrider_key_x")
     ->editable(-5, 5, 0.1, "navigation sensitivity (keyboard)", "press Left/Right to navigate (lCtrl to fine-tune)", 'n');
     param_f(aimspeed_key_y, "nilrider_key_y")
-    ->editable(-5, 5, 0.1, "camera sensitivity (keyboard)", "press Up/Down to set the camera angle (lCtrl to fine-tune)", 'c');
+    ->editable(-5, 5, 0.1, "camera sensitivity (keyboard)", NIL_STUDIO ? "W looks up, S looks down (L Ctrl for fine control)" : "press Up/Down to set the camera angle (lCtrl to fine-tune)", 'c');
     param_f(aimspeed_mouse_x, "nilrider_mouse_x")
     ->editable(-5, 5, 0.1, "navigation sensitivity (mouse/vr)", "move mouse Left/Right to navigate (lCtrl to fine-tune)", 'N');
     param_f(aimspeed_mouse_y, "nilrider_mouse_y")
     ->editable(-5, 5, 0.1, "camera sensitivity (mouse/vr)", "move mouse Up/Down to set the camera angle (lCtrl to fine-tune)", 'C');
     param_f(whrad, "nilrider_radius")
     ->editable(0, 0.5, 0.01, "wheel radius", "note: this parameter is just visual, it does not affect the physics in any way", 'w');
+    auto update_camera = [] {
+#if NIL_STUDIO
+      desk::arm = {};
+#endif
+      curlev->current.centerview(curlev);
+      };
     param_f(whdist, "nilrider_dist")
     ->editable(0, 5, 0.05, "camera distance", "how far is the unicycle from the camera", 'd')
-    ->set_reaction([] { curlev->current.centerview(curlev); });
+    ->set_reaction(update_camera);
     param_f(min_gfx_slope, "min_gfx_slope")
+#if NIL_STUDIO
+    ->editable(-90*degree, 90*degree, degree, "base camera pitch", "W looks up, S looks down (L Ctrl for fine control)", 'm')
+    ->set_reaction(update_camera);
+#else
     ->editable(-90*degree, 90*degree, degree, "min camera slope", "affected by up/down", 'm');
+#endif
     })
   + arg::add3("-fullsim", [] {
     /* for animations */

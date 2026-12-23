@@ -95,9 +95,16 @@ struct replay_session {
     return it==data.begin() ? 0 : int(it-data.begin()-1);
     }
   void seek(int ms) {
+    int previous = position;
     position = std::max(0, std::min(ms, end));
     last_clock = ticks;
     const auto& data = timeline();
+    // Rebuild only the pitch filter on a cut. Never simulate or draw these samples.
+    if(camera == camera_mode::automatic && (position < previous || position - previous > 250)) {
+      pitch = {};
+      for(int t=std::max(0, position-2000); t<position; t+=25)
+        pitch.follow(curlev, data[index_at(t)]);
+      }
     curlev->current = !from_file && !planning_mode && position >= end ?
       before : data[index_at(position)];
     curlev->current.centerview(curlev);

@@ -124,7 +124,7 @@ void ride_key(int sym,int uni) {
     }
   if(k=='r') { if(in_practice()) practice.retry(); else restart(); return; }
   if(k=='c') {
-    min_gfx_slope=M_PI/2;
+    reset_pitch();
     driver.clear_pointer();
     curlev->current.centerview(curlev);
     return;

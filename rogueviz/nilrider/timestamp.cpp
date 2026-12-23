@@ -1,4 +1,4 @@
-// Modified for Nil Rider Studio on 2026-12-19. See rogueviz/nilrider/studio/NOTICE.md.
+// Modified for Nil Rider Studio on 2026-12-19 and 2026-12-24. See rogueviz/nilrider/studio/NOTICE.md.
 namespace nilrider {
 
 ld timestamp::energy_in_squares() { return vel * vel / (2 * gravity); }
@@ -164,6 +164,10 @@ bool timestamp::tick(level *lev) {
   return true;
   }
 
+#if NIL_STUDIO
+#include "studio/camera.cpp"
+#endif
+
 void timestamp::centerview(level *lev) {
   // static bool once = false; if(once) return; once = true;
 
@@ -181,9 +185,24 @@ void timestamp::centerview(level *lev) {
   auto w = where;
   w[2] += 0.2 * lev->scale;
   hyperpoint front = rgpushxto0(w) * sym_to_heis(hyperpoint(1e-3 * cos(heading_angle), 1e-3*sin(heading_angle), 0, 1));
+#if NIL_STUDIO
+  // Constant-direction projection reads a linear tangent, not a geodesic endpoint.
+  if(desk::camera != desk::camera_mode::original && pmodel == mdPerspective)
+    front = rgpushxto0(w) * point31(cos(heading_angle), sin(heading_angle), 0);
+#endif
   hyperpoint up = w; up[2] += 1e-3;
 
   set_view(w, front, up);
+#if NIL_STUDIO
+  if(desk::camera != desk::camera_mode::original) {
+    rotate_view(cspin(1, 2, desk::pitch.follow(lev, *this)));
+    ld limit = desk::clear_distance(lev, whdist * lev->scale);
+    shift_view(ztangent(desk::arm.follow(lev, timer, limit)));
+    centerover = cwt.at;
+    playermoved = false;
+    return;
+    }
+#endif
   
   transmatrix T = View;
   

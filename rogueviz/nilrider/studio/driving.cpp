@@ -27,7 +27,7 @@ struct driving_input {
   void reset() {
     ready = true;
     running = backing = after_rewind = false;
-    min_gfx_slope = M_PI/2;
+    reset_pitch();
     }
 
   void resume() {

@@ -223,7 +223,7 @@ void check_frame() {
   if(op=="revs") ok=reversals==arg;
   if(op=="review") ok=desk::driver.after_rewind==bool(arg);
   if(op=="mouse") ok=desk::mouse_steer==bool(arg);
-  if(op=="centered") ok=(min_gfx_slope==M_PI/2)==bool(arg);
+  if(op=="centered") ok=(min_gfx_slope==desk::default_pitch())==bool(arg);
   if(op=="preview") ok=desk::preview_track==all_levels.at(arg-1);
   if(op=="position") ok=desk::replay.position==arg;
   if(op=="at") ok=capture::tick_of(curlev->current)==arg;
