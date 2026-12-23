@@ -1,0 +1,7 @@
+# Exclude other platforms, legacy binaries and game media from source archives.
+/dll export-ignore
+/hyperroid export-ignore
+/music export-ignore
+/sounds export-ignore
+/DejaVuSans-Bold.ttf export-ignore
+/hr-icon.ico export-ignore

@@ -42,6 +42,8 @@ def build(toolchain, deps, output, optimized, qa, syntax):
         run([makeh, *(name+'.cpp' for name in PREFIX), *sorted(p.name for p in PROJECT.glob('*.cpp'))], stdout=f)
     flags += ['-D_A_VOLID=8', '-DWINDOWS', '-DNILRIDER=1', '-DNIL_STUDIO=1',
               '-I'+str(obj), '-I'+str(PROJECT), '-I'+str(deps/'include'), '-I'+str(deps/'include'/'SDL')]
+    if optimized and not syntax:
+        flags.append('-Wl,--no-insert-timestamp')
     if qa:
         flags += ['-DNIL_STUDIO_CHECKS=1']
     if syntax:
